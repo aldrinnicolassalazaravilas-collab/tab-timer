@@ -18,12 +18,6 @@
         onSettingsChange: (settings: Settings) => void;
     } = $props();
 
-    let x = $state([settings.volume]);
-    $effect(() => {
-        const volume = x[0];
-        if (settings.volume !== volume) onSettingsChange({ ...settings, volume });
-    });
-
     let playing = $state(false);
     let audio: HTMLAudioElement | null = null;
     let playbackRequest = 0;
@@ -67,6 +61,10 @@
 
         onSettingsChange({ ...settings, audio: selected_sound });
         void play_sound(selected_sound);
+    };
+
+    const handle_volume_change = (volume: number) => {
+        if (settings.volume !== volume) onSettingsChange({ ...settings, volume });
     };
 
     $effect(() => {
@@ -118,7 +116,7 @@
                     class="shrink-0 p-2"
                     aria-label={playing ? 'Pause alarm preview' : 'Play alarm preview'}
                     aria-pressed={playing}
-                    on:click={toggle_sound}
+                    onclick={toggle_sound}
                 >
                     {#if playing}
                         <PauseIcon class="h-4 w-4" />
@@ -129,7 +127,14 @@
             </div>
             <div class="flex w-full items-center space-x-4">
                 <Label for="volume" class="min-w-24 text-nowrap">Alarm Volume</Label>
-                <Slider id="volume" bind:value={x} max={1} min={0} step={0.01} />
+                <Slider
+                    id="volume"
+                    value={settings.volume}
+                    onValueChange={handle_volume_change}
+                    max={1}
+                    min={0}
+                    step={0.01}
+                />
             </div>
         </div>
     </Dialog.Description>

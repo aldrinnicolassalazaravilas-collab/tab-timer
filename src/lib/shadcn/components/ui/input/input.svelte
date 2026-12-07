@@ -4,6 +4,8 @@
     import { cn } from '#lib/shadcn/utils.js';
 
     type $$Props = HTMLInputAttributes;
+    // Svelte reads this declaration when inferring the component's forwarded events.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     type $$Events = InputEvents;
 
     let className: $$Props['class'] = undefined;
