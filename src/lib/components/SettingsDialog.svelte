@@ -1,75 +1,94 @@
 <script lang="ts">
-    import { Button } from '$lib/shadcn/components/ui/button';
-    import * as Dialog from '$lib/shadcn/components/ui/dialog';
-    import { Label } from '$lib/shadcn/components/ui/label';
-    import { Slider } from '$lib/shadcn/components/ui/slider';
-    import type { Settings } from '$lib/types';
-    import { sounds } from '$lib/types';
+    import { Button } from '#lib/shadcn/components/ui/button/index.ts';
+    import * as Dialog from '#lib/shadcn/components/ui/dialog/index.ts';
+    import { Label } from '#lib/shadcn/components/ui/label/index.ts';
+    import { Slider } from '#lib/shadcn/components/ui/slider/index.ts';
+    import type { Settings } from '#lib/types.ts';
+    import { sounds } from '#lib/types.ts';
     import { PauseIcon, PlayIcon } from 'lucide-svelte';
     import { onDestroy } from 'svelte';
 
-    let { settings = $bindable(), open = $bindable() }: { settings: Settings; open: boolean } =
-        $props();
+    let {
+        settings,
+        open = $bindable(),
+        onSettingsChange,
+    }: {
+        settings: Settings;
+        open: boolean;
+        onSettingsChange: (settings: Settings) => void;
+    } = $props();
 
     let x = $state([settings.volume]);
     $effect(() => {
-        settings.volume = x[0];
+        const volume = x[0];
+        if (settings.volume !== volume) onSettingsChange({ ...settings, volume });
     });
 
     let playing = $state(false);
-    let audio: HTMLAudioElement;
+    let audio: HTMLAudioElement | null = null;
+    let playbackRequest = 0;
 
-    const createAudio = () => {
+    const stop_sound = () => {
+        playbackRequest += 1;
         if (audio) {
             audio.pause();
-            audio.remove();
+            audio.currentTime = 0;
         }
-        audio = new Audio(`/${settings.audio}.mp3`);
-        audio.loop = true;
-        audio.volume = settings.volume;
+        playing = false;
     };
 
-    // Initialize audio
-    createAudio();
+    const play_sound = async (sound = settings.audio) => {
+        if (!audio || !open) return;
 
-    // Update audio when sound changes
+        const request = ++playbackRequest;
+        audio.pause();
+        audio.currentTime = 0;
+        audio.src = '/' + sound + '.mp3';
+        audio.volume = settings.volume;
+
+        try {
+            const playback = audio.play();
+            playing = true;
+            await playback;
+            if (request !== playbackRequest || !open) return;
+        } catch {
+            if (request === playbackRequest) {
+                playing = false;
+            }
+        }
+    };
+
+    const handle_sound_change = (event: Event) => {
+        const select = event.currentTarget;
+        if (!(select instanceof HTMLSelectElement)) return;
+
+        const selected_sound = sounds.find((sound) => sound === select.value);
+        if (!selected_sound || selected_sound === settings.audio) return;
+
+        onSettingsChange({ ...settings, audio: selected_sound });
+        void play_sound(selected_sound);
+    };
+
     $effect(() => {
-        createAudio();
+        const volume = settings.volume;
+        if (audio) audio.volume = volume;
     });
 
-    // Update volume when it changes
     $effect(() => {
-        if (audio) {
-            audio.volume = settings.volume;
-        }
-    });
-
-    // Stop audio when dialog closes
-    $effect(() => {
-        if (!open && playing) {
-            audio.pause();
-            playing = false;
-        }
+        if (!open) stop_sound();
     });
 
     const toggle_sound = () => {
-        if (playing) {
-            audio.pause();
-            playing = false;
-            console.log('stopped audio');
-        } else {
-            audio.play();
-            playing = true;
-            console.log('started audio', audio);
+        if (playing || (audio && !audio.paused)) {
+            stop_sound();
+            return;
         }
+
+        void play_sound();
     };
 
-    // Cleanup on component destroy
     onDestroy(() => {
-        if (audio) {
-            audio.pause();
-            audio.remove();
-        }
+        stop_sound();
     });
 </script>
 
@@ -84,7 +103,8 @@
                 <select
                     id="sound"
                     class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    bind:value={settings.audio}
+                    value={settings.audio}
+                    onchange={handle_sound_change}
                 >
                     {#each sounds as sound}
                         <option value={sound}>
@@ -92,7 +112,14 @@
                         </option>
                     {/each}
                 </select>
-                <Button variant="ghost" size="icon" class="shrink-0 p-2" on:click={toggle_sound}>
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    class="shrink-0 p-2"
+                    aria-label={playing ? 'Pause alarm preview' : 'Play alarm preview'}
+                    aria-pressed={playing}
+                    on:click={toggle_sound}
+                >
                     {#if playing}
                         <PauseIcon class="h-4 w-4" />
                     {:else}
@@ -107,3 +134,13 @@
         </div>
     </Dialog.Description>
 </Dialog.Content>
+<audio
+    bind:this={audio}
+    loop
+    preload="none"
+    aria-hidden="true"
+    onplay={() => (playing = true)}
+    onpause={() => {
+        if (audio?.paused) playing = false;
+    }}
+></audio>

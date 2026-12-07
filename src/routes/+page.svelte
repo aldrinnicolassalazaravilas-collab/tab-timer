@@ -1,12 +1,12 @@
 <script lang="ts">
-    import DisplayMode from '$lib/components/DisplayMode.svelte';
-    import SettingsDialog from '$lib/components/SettingsDialog.svelte';
-    import * as AlertDialog from '$lib/shadcn/components/ui/alert-dialog';
-    import * as Dialog from '$lib/shadcn/components/ui/dialog';
-    import { Button } from '$lib/shadcn/components/ui/button';
-    import { Input } from '$lib/shadcn/components/ui/input';
+    import DisplayMode from '#lib/components/DisplayMode.svelte';
+    import SettingsDialog from '#lib/components/SettingsDialog.svelte';
+    import * as AlertDialog from '#lib/shadcn/components/ui/alert-dialog/index.ts';
+    import * as Dialog from '#lib/shadcn/components/ui/dialog/index.ts';
+    import { Button } from '#lib/shadcn/components/ui/button/index.ts';
+    import { Input } from '#lib/shadcn/components/ui/input/index.ts';
     import { SettingsIcon } from 'lucide-svelte';
-    import { type Settings, type HMS, default_settings } from '$lib/types';
+    import { type Settings, type HMS, default_settings } from '#lib/types.ts';
 
     let timeout: undefined | (() => void);
     let time_remaining = $state(0);
@@ -34,6 +34,10 @@
     };
 
     let settings: Settings = $state(local_parsed('settings') ?? default_settings());
+
+    const update_settings = (next_settings: Settings) => {
+        settings = next_settings;
+    };
 
     $effect(() => {
         localStorage.setItem('settings', JSON.stringify($state.snapshot(settings)));
@@ -258,7 +262,7 @@
 </AlertDialog.Root>
 
 <Dialog.Root bind:open={settings_open}>
-    <SettingsDialog bind:settings bind:open={settings_open} />
+    <SettingsDialog {settings} bind:open={settings_open} onSettingsChange={update_settings} />
 </Dialog.Root>
 
 <div class="flex h-[100vh] flex-col justify-evenly">
